@@ -1,0 +1,27 @@
+{
+    "editor.formatOnSave": true,
+    "editor.wordWrap": "on",
+    "cSpell.language": "en, pt_PT",
+    "cSpell.enabledFileTypes": {
+        "*": false,
+        "typst": true
+    },
+    "cSpell.dictionaryDefinitions": [
+        {
+            "name": "project-dict-typst",
+            "path": "${workspaceFolder}/dict.txt",
+            "addWords": true
+        }
+    ],
+    "cSpell.dictionaries": [
+        "project-dict-typst"
+    ],
+    "cSpell.languageSettings": [
+        {
+            "languageId": "typst",
+            "dictionaries": [
+                "project-dict-typst"
+            ]
+        }
+    ]
+}
