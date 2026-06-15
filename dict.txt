@@ -14,11 +14,13 @@ Glabbeek
 Haugum
 Interledger
 Keccak
+layerzero
 Linea
 Mehlhorn
 misbehaviors
 Multichain
 permissioned
+permissionless
 rollup
 Ronin
 Saggese
@@ -31,4 +33,5 @@ Trustlessness
 Vitalik
 XCDG
 xchainwatcher
+zarick
 Zheng
