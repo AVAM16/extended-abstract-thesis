@@ -1,6 +1,6 @@
 ADBC
 ADBP
-Buterin's
+Buterin
 CCIP
 CCTP
 cctx
