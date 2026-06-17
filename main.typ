@@ -87,40 +87,27 @@ InteropPatterns introduces a multi-bridge graph database representation, first o
 It is superior to other approaches in terms of data accuracy, scalability, and the ability to detect complex, multi-hop patterns of malicious behavior. It might not be as effective in real-time detection due to the computational complexity of graph analytics, but it provides a powerful tool for forensic analysis and understanding the underlying structure of cross-chain transactions. Also node access is slower than using APIs, but it provides a much more complete and accurate dataset, which is crucial for the type of analysis we are performing. Unsupervised graph techniques are more effective at detecting complex patterns of malicious behavior that may not be captured by static rules or supervised learning models, but they can also produce false positives and require careful interpretation.
 
 = Data Collection
-To guarantee data integrity and granularity, InteropPatterns bypasses proprietary APIs, centralized web explorers, and historical aggregators. These traditional data sources impose severe constraints, including rate limitations, latency and potential alterations @Shankar:2024. Instead, InteropPatterns utilizes the XChainDataGen transaction searcher to directly query blockchain nodes for raw event logs, transaction receipts, and block metadata. This approach ensures that all data is obtained from the canonical ledger, providing a complete and unfiltered view of cross-chain activity.
+To guarantee data integrity and granularity, InteropPatterns bypasses proprietary APIs, centralized web explorers, and historical aggregators. These traditional data sources impose severe constraints, including rate limitations, latency and potential alterations @Shankar:2024. Instead, InteropPatterns utilizes the XChainDataGen @Andre:2025 transaction searcher to directly query blockchain nodes for raw event logs, transaction receipts, and block metadata. This approach ensures that all data is obtained from the canonical ledger, providing a complete and unfiltered view of cross-chain activity.
 
-== Pipeline Phases
-The engineered data collection pipeline implements a _8-stage architecture_:
-+ _RPC Selection_: Identifying stable, high-performance Remote Procedure Call (RPC) endpoints for each target chain using indexing directories like `chainlist.org` to handle high concurrency.
-+ _Block Number Selection_: Mapping the specific temporal search ranges to exact block numbers via block-to-time lookup scripts such as `findblock.xyz`, `Etherscan` or using binary search using the block rate.
-+ _Log Retrieval_: Querying nodes directly for event logs filtered by known smart contract addresses of the target cross-chain bridges.
-+ _Receipt Retrieval_: Downloading transaction receipts to verify execution success status and gas consumption parameters.
-+ _Event Retrieval_: Isolating bridge-specific transfer events from raw transaction paths.
-+ _Data Decoding_: Utilizing Application Binary Interfaces (ABIs) and type-inference heuristics to parse fields such as sender, recipient, token type, and unique transfer identifiers.
-+ _Transaction Matching_: Aligning origin transfer initiation events with destination completion events across distinct networks by tracking nonces and transfer hashes.
-+ _Data Storage_: Normalizing and recording matched transactions inside a highly performant schema.
-
-== Ingestion Design Trade-offs
-To justify the selection of Direct Node Access for the InteropPatterns pipeline, we systematically evaluated alternative data retrieval methodologies:
+== Data Retrieval Methodology
+The first step in the data collection process was to evaluate all data retrieval methodologies:
 - _Blockchain Data Aggregators_: Platforms such as DeFiLlama and Dune Analytics provide unified queries but rely on off-chain servers, customized non-standard balance functions, or proprietary routing APIs that introduce latency and downtime @Shankar:2024. These platforms lack the event-level historical completeness required for forensic-grade anomaly tracing.
 - _Bridge APIs_: Protocol-specific APIs (such as the LayerZero Scan API) offer convenient query layers but impose severe rate-limits, are subject to sudden schema changes, and deliver pre-curated data that may omit failed executions or silent state rollbacks.
 - _Blockchain Explorers_: Standard web scrapers targeting services like Etherscan suffer from high latency, API rate-limiting, and inconsistent representations across different network explorers, rendering them unsuitable for high-throughput transactional matching.
+- _Direct Node Access_: Involves connecting directly to the nodes of the blockchains involved in cross-chain transactions. This method allows for comprehensive data collection, as it provides access to all transaction data without relying on third-party services. It covers Ethereum-based and Solana blockchains, which are the most relevant for this thesis. The main drawback of this approach is the complexity of implementation and the need for significant computational resources to process and store the data.
 
 Direct Node Access, while demanding substantial local storage and complex parsing engines, bypasses these structural vulnerabilities. It guarantees absolute access to raw event logs and transaction receipts directly from the canonical ledger.
 
-== Implementation and Scalability
-To validate the collection pipeline, a lightweight prototype was initially constructed in Rust using the `alloy` framework and `sqlx`. While highly concurrent, a more flexible, production-grade ingestion engine was a upgraded (since its original release) XChainDataGen (XCDG) in Python @Andre:2025.
+To validate the collection pipeline, a lightweight prototype was initially constructed. While highly concurrent, a more flexible, production-grade ingestion engine was a upgraded (since its original release) XChainDataGen (XCDG) in Python @Andre:2025.
 
-The dataset used in this work was obtained from a large-scale collection run spanning June to December 2024. It covers 4 prominent protocols: Circle CCTP (V1), Chainlink CCIP, Across Protocol, and Stargate Finance (operating in Taxi mode). The Stargate Bus configuration was intentionally excluded because it utilizes batched state updates that bundle multiple independent user transfers into a single transaction, obfuscating individual user-level interactions and blocking granular matching.
+// The dataset used in this work was obtained from a large-scale collection run spanning June to December 2024. It covers 4 prominent protocols: Circle CCTP (V1), Chainlink CCIP, Across Protocol, and Stargate Finance (operating in Taxi mode). The Stargate Bus configuration was intentionally excluded because it utilizes batched state updates that bundle multiple independent user transfers into a single transaction, obfuscating individual user-level interactions and blocking granular matching.
 
-The target networks include twelve major blockchains: Ethereum, Avalanche, BNB Chain, Base, Linea, Scroll, Optimism, Arbitrum, Polygon, Ronin, and Gnosis. The raw data, delivered as PostgreSQL database dumps, was imported locally in approximately 11 minutes.
+// The target networks include twelve major blockchains: Ethereum, Avalanche, BNB Chain, Base, Linea, Scroll, Optimism, Arbitrum, Polygon, Ronin, and Gnosis. The raw data, delivered as PostgreSQL database dumps, was imported locally in approximately 11 minutes.
 
-== Graph Normalization
-Relational schemas struggle with deep multi-hop traversals due to expensive recursive join operations. To support high-performance path queries, the matched transactions were mapped into a `Neo4j` graph environment using optimized batch import utilities.
+== Graph Modeling
+Relational schemas struggle with deep multi-hop traversals due to expensive recursive join operations. To support high-performance path queries, the matched transactions were mapped into a graph environment. Each unique address-chain pair was modeled as a distinct node, and each cross-chain transaction (cctx) was represented as a directed edge connecting the source and destination nodes. This structure allows for efficient traversal and analysis of complex multi-hop paths. Each row of the original relational database corresponds to a single cross-chain transaction and two nodes (source and destination).
+// For data manipulation, the pipeline utilizes the `polars` library in Python, extracting data via the `read_database_uri` function over the novel `ADBC` (Arrow Database Connectivity) engine. ADBC completely bypasses the socket-level overhead of traditional ORMs (like SQLAlchemy) and outpaces specialized engines like `connectorx`, reducing the graph database conversion time to under five minutes.
 
-For data manipulation, the pipeline utilizes the `polars` library in Python, extracting data via the `read_database_uri` function over the novel `ADBC` (Arrow Database Connectivity) engine. ADBC completely bypasses the socket-level overhead of traditional ORMs (like SQLAlchemy) and outpaces specialized engines like `connectorx`, reducing the graph database conversion time to under five minutes.
-
-=== Graph Schema Definition
 The normalized graph database is modeled with the following schema:
 - _User Nodes_: Each node represents a unique entity defined by its blockchain address and network, having the properties:
   - `address`: The on-chain address of the user.
@@ -132,7 +119,9 @@ The normalized graph database is modeled with the following schema:
   - `src_transaction_hash` / `dst_transaction_hash`: Transaction hashes.
   - `bridge`: The cross-chain bridge protocol utilized (CCTP, CCIP, Across, Stargate).
 
-The finalized graph database consists of exactly _#num[11285753]_ cctxs, transporting a total value of _28 billion USD_. Structurally, the network represents _#num[3612029]_ unique nodes linked by _#num[7759703]_ directed relationships. The entire pipeline for processing PostgreSQL dumps, normalizing the data, and importing it into Neo4j was completed in around 16 minutes (11 of those minutes were spent on importing dumps into their corresponding PostgreSQL databases) and is shown in @fig:graph_normalization.
+// The finalized graph database consists of exactly _#num[11285753]_ cctxs, transporting a total value of _28 billion USD_. Structurally, the network represents _#num[3612029]_ unique nodes linked by _#num[7759703]_ directed relationships.
+// was completed in around 16 minutes (11 of those minutes were spent on importing dumps into their corresponding PostgreSQL databases)
+The entire pipeline for processing dumps from a relational database, normalizing the data, and importing it into the graph database is shown in @fig:graph_normalization.
 
 #figure(
   image("Images/IntoNeo4j.pdf"),
@@ -140,21 +129,26 @@ The finalized graph database consists of exactly _#num[11285753]_ cctxs, transpo
 ) <fig:graph_normalization>
 
 = Data Analysis
+The main contribution of this work is the application of graph analytics to cross-chain transaction data. By modeling the data as a graph, we can apply various algorithms and heuristics to detect patterns of malicious behavior, analyze fee structures, and understand usage patterns across different bridges and chains.
 == Cross-Chain Mixing Heuristics
-Malicious entities routinely utilize multi-hop cross-chain paths to obfuscate the flow of illicit funds, separating the criminal origin from the eventual cash-out point. To systematically flag potential mixing paths without any previous labels, we implemented a precise heuristic query using Neo4j's APOC path expansion libraries. The query isolates transaction paths matching the following unweighted topological filters:
-- `min_hops`: 3,
-- `max_hops`: $inf$,
-- `min_distinct_bridges`: 2,
-- `max_time_diff`: #num[86400] seconds (1 day maximum constraint between sequential hops),
-- `max_amount_variation`: 1000 units (to track value consistency across hops).
+Malicious entities routinely utilize multi-hop cross-chain paths to obfuscate the flow of illicit funds, separating the criminal origin from the eventual cash-out point. To systematically flag potential mixing paths without any previous labels, we implemented a precise heuristic query using path expansion techniques. The query isolates transaction paths matching the following criteria:
+- _Minimum/Maximum path length_
+- _Minimum number of distinct bridges_
+- _Maximum time difference between sequential hops_
+- _Maximum allowed variance in transaction amounts across hops (in USD)_
+// - `min_hops`: 3,
+// - `max_hops`: $inf$,
+// - `min_distinct_bridges`: 2,
+// - `max_time_diff`: #num[86400] seconds (1 day maximum constraint between sequential hops),
+// - `max_amount_variation`: 1000 USD (to track value consistency across hops).
 
-The path traversal query exposed exactly _221 high-confidence mixing paths_ inside the dataset. The maximum path length reached _43 sequential hops_, crossing a maximum of _3 different bridges_. Analysis of these mixing vectors, shown in the heatmap in @fig:mixing_heatmap, indicates a heavy blockchain pair concentration, dominated heavily by transitions moving from Base to Arbitrum and within Arbitrum to Arbitrum loops, highlighting where obfuscation efforts concentrate.
+// The path traversal query exposed exactly _221 high-confidence mixing paths_ inside the dataset. The maximum path length reached _43 sequential hops_, crossing a maximum of _3 different bridges_. Analysis of these mixing vectors, shown in the heatmap in @fig:mixing_heatmap, indicates a heavy blockchain pair concentration, dominated heavily by transitions moving from Base to Arbitrum and within Arbitrum to Arbitrum loops, highlighting where obfuscation efforts concentrate.
 
-#figure(
-  image("Images/obfuscating_transactions_heatmap.svg"),
-  caption: [Heatmap of the distribution of potential cross-chain mixing paths by source and destination chains.],
-  placement: bottom,
-) <fig:mixing_heatmap>
+// #figure(
+//   image("Images/obfuscating_transactions_heatmap.svg"),
+//   caption: [Heatmap of the distribution of potential cross-chain mixing paths by source and destination chains.],
+//   placement: bottom,
+// ) <fig:mixing_heatmap>
 
 == Community Detection and Artificial TVL
 To expose artificial volume inflation (synthetic transactions in a closed community executed solely to manipulate bridge usage metrics or farm incentives) we evaluated the transaction network using unsupervised community detection algorithms. Given the unsupervised approach, the choice of algorithm and its parameters is critical to the community detection performance.
@@ -162,9 +156,12 @@ To expose artificial volume inflation (synthetic transactions in a closed commun
 === Evaluation of Algorithms
 Three distinct community detection algorithms were evaluated over the global graph topology:
 
-1. _Weakly Connected Components (WCC)_: WCC groups nodes that are reachable from each other regardless of edge direction @Anderson:1991. The global sweep identified #num[163027] components. The largest component meeting our threshold filter (5000 nodes) contained #num[1339] nodes and #num[1339] edges.
-2. _Louvain_: Louvain is a hierarchical clustering algorithm that optimizes modularity density @Lu:2015. It generated #num[244091] communities, where the largest sub-5,000 node community contained #num[1614] nodes and #num[7717] edges.
-3. _Strongly Connected Components (SCC)_: SCC identifies subgraphs where a directed path exists between every pair of nodes @Mehlhorn:2017. Because substantial capital is rarely abandoned in transit, artificial volume loops require funds to be cycled back to the originating address or an entity under the same controller, forming closed, directed topological loops. SCC identified #num[34655] strongly connected components, with the largest containing 194 nodes and 337 edges.
+- _Weakly Connected Components (WCC)_: WCC groups nodes that are reachable from each other regardless of edge direction @Anderson:1991.
+// The global sweep identified #num[163027] components. The largest component meeting our threshold filter (5000 nodes) contained #num[1339] nodes and #num[1339] edges.
+- _Louvain_: Louvain is a hierarchical clustering algorithm that optimizes modularity, which measures the density of edges within communities compared to edges between communities. @Lu:2015.
+// It generated #num[244091] communities, where the largest sub-5,000 node community contained #num[1614] nodes and #num[7717] edges.
+- _Strongly Connected Components (SCC)_: SCC identifies subgraphs where a directed path exists between every pair of nodes @Mehlhorn:2017. Because substantial capital is rarely abandoned in transit, artificial volume loops require funds to be cycled back to the originating address or an entity under the same controller, forming closed, directed topological loops.
+// SCC identified #num[34655] strongly connected components, with the largest containing 194 nodes and 337 edges.
 
 To measure the structural isolation and evaluate whether these communities represent single-bridge loops, we calculated the Average Dominant Bridge Proportion. Let $C$ be the set of all evaluated communities, and let $T_c$ be the set of all transactions within a specific community $c in C$. Let $B_c$ represent the set of all unique bridges utilized in community $c$, and let $"bridge"(t)$ denote the bridge used by transaction $t$.
 
@@ -178,12 +175,12 @@ $
   "ADBP" = 1 / (|C|) sum_(c in C) P(c)
 $ <avg_dominant_bridge_proportion>
 
-Applying this to the top 500 communities for each algorithm revealed:
-- _SCC:_ Dominant bridge proportion of _100.0%_.
-- _WCC:_ Dominant bridge proportion of _98.238%_ (with 57 communities using at least one non-dominant bridge).
-- _Louvain:_ Dominant bridge proportion of _93.228%_ (with 194 communities using non-dominant bridges).
+// Applying this to the top 500 communities for each algorithm revealed:
+// - _SCC:_ Dominant bridge proportion of _100.0%_.
+// - _WCC:_ Dominant bridge proportion of _98.238%_ (with 57 communities using at least one non-dominant bridge).
+// - _Louvain:_ Dominant bridge proportion of _93.228%_ (with 194 communities using non-dominant bridges).
 
-These results confirm that SCC possesses the lowest false-positive rate, successfully isolating tightly bounded, single-bridge volume loops without picking organic multi-bridge routing hubs. This also shows that manipulators isolate their capital inside a single protocol to optimize yield or farm specific campaigns.
+// These results confirm that SCC possesses the lowest false-positive rate, successfully isolating tightly bounded, single-bridge volume loops without picking organic multi-bridge routing hubs. This also shows that manipulators isolate their capital inside a single protocol to optimize yield or farm specific campaigns.
 
 === SCC optimization
 To scientifically test the performance of community detection in isolating these artificial cctxs, we evaluated the structural isolation of candidate networks using a conductance sweep analysis @Andersen:2007. Because obfuscation rings and fraudulent networks typically limit their exposure to the broader graph, their true communities should exhibit low conductance, meaning the vast majority of their transaction volume is strictly internal. To verify this, we took the top 500 communities identified by SCC (Strongly Connected Components), expanded them to include their immediate 1-hop neighborhoods (to minimize computational complexity), and ranked the nodes using a Personalized PageRank @Brin:1998.
@@ -202,102 +199,129 @@ $ <conductance_formula>
 
 Where $"Cut"(S)$ is the total weight of the edges with exactly one endpoint in $S$ and the other endpoint outside of $S$, and $"Vol"(S)$ is the total volume (sum of degrees or transaction weights) of all nodes within the set $S$. A strict obfuscation ring isolating its funds will try to minimize this ratio, yielding a low conductance close to $0$.
 
-SCC identified #num[34655] strongly connected components, with the largest containing 194 nodes and 337 edges. The optimal subgraphs yielded a Median Optimal Conductance of _0.208_, requiring the pruning of only _15.25_ peripheral nodes, and _417_ communities met the high-confidence modularity threshold ($Phi < 0.35$). These communities are shown in the scatter plot in @fig:conductance_scc, where the x-axis represents the number of nodes in the optimal subgraph and the y-axis represents the conductance value.
+// SCC identified #num[34655] strongly connected components, with the largest containing 194 nodes and 337 edges. The optimal subgraphs yielded a Median Optimal Conductance of _0.208_, requiring the pruning of only _15.25_ peripheral nodes, and _417_ communities met the high-confidence modularity threshold ($Phi < 0.35$). These communities are shown in the scatter plot in @fig:conductance_scc, where the x-axis represents the number of nodes in the optimal subgraph and the y-axis represents the conductance value.
 
-#figure(
-  image("Images/optimal_clusters_distribution_scc.svg"),
-  caption: [Scatter plot detailing the distribution of optimal communities derived from the PageRank sweep for SCC. The red dashed line represents the high-confidence modularity threshold ($Phi$ < 0.35).],
-) <fig:conductance_scc>
+// #figure(
+//   image("Images/optimal_clusters_distribution_scc.svg"),
+//   caption: [Scatter plot detailing the distribution of optimal communities derived from the PageRank sweep for SCC. The red dashed line represents the high-confidence modularity threshold ($Phi$ < 0.35).],
+// ) <fig:conductance_scc>
 
 To further refine the SCC candidate set, we also performed a local seed expansion analysis around the most structurally important nodes. For each strongly connected component, we did the following:
 + Ranked nodes by a combined score of weighted degree and cumulative transaction volume
 + Expanded the top-ranked seeds to their 1-hop neighborhood
 + Recomputed the Personalized PageRank and conductance on this subgraph
 
-This procedure generated _3783_ seed expansions, of which _2493_ produced conductance values below the high-confidence threshold $Phi < 0.35$. The distribution of seed expansion distributed by optimal conductance is shown in @fig:seed_conductance_scc.
+// This procedure generated _3783_ seed expansions, of which _2493_ produced conductance values below the high-confidence threshold $Phi < 0.35$. The distribution of seed expansion distributed by optimal conductance is shown in @fig:seed_conductance_scc.
 
 These low-conductance expansions identify tighter and more internally cohesive substructures than the raw SCC cores alone, and therefore provide a practical way to prioritize the most suspicious neighborhoods in an otherwise unsupervised setting. Importantly, this step should be interpreted as a candidate-ranking mechanism rather than a definitive proof of artificial activity: it highlights the SCC neighborhoods that are most structurally isolated and most likely to contain obfuscation behavior, but it does not by itself establish malicious intent.
 
-#figure(
-  image("Images/scc_seed_conductance_distribution.svg"),
-  caption: [Bar chart showing the distribution of conductance values for the seed expansions of the top 500 strongly connected components. The red dashed line represents the high-confidence modularity threshold ($Phi$ < 0.35).],
-  placement: bottom,
-) <fig:seed_conductance_scc>
+// #figure(
+//   image("Images/scc_seed_conductance_distribution.svg"),
+//   caption: [Bar chart showing the distribution of conductance values for the seed expansions of the top 500 strongly connected components. The red dashed line represents the high-confidence modularity threshold ($Phi$ < 0.35).],
+//   placement: bottom,
+// ) <fig:seed_conductance_scc>
 
 == Advanced Security Analytics
+Given the existence of various attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, we designed specific heuristics to detect and analyze these behaviors. The following sections detail the methodologies and findings for Sybil node detection, wash trading cycle calculations, smurfing detection and fast drainage patterns.
 === Sybil Node Detection
-Sybil attacks involve a single entity creating an array of pseudonymous nodes to spoof identity or dominate network authority @Iqbal:2021. In the cross-chain context, Sybil behavior is exposed by capturing extreme Fan-in and Fan-out topological patterns. We defined a minimal threshold for distinct number of senders and receivers alongside a detection time window (doing this by grouping transactions by day/hour) to isolate potential Sybil clusters. With the minimal threshold set to 10 distinct senders and 10 distinct receivers and the temporal window set to 1 day, we identified _792_ Fan-in clusters and _10775_ Fan-out clusters. Base was a very common source and target of sybil activity, as seen in the scatter plot in @fig:fan_in_out_blockchain.
+Sybil attacks involve a single entity creating an array of pseudonymous nodes to spoof identity or dominate network authority @Iqbal:2021. In the cross-chain context, Sybil behavior is exposed by capturing extreme Fan-in and Fan-out topological patterns. We defined the following heuristic parameters to flag potential Sybil nodes:
+- _Minimum Distinct Senders/Receivers_
+- _Detection Time Interval_ (grouping transactions by day/hour)
 
-#figure(
-  image("Images/fan_in_out_blockchain.png"),
-  caption: [Scatter plots of cluster size vs Fan-in and Fan-out financial values for potential Sybil nodes. The x-axis represents the size of the all the distinct senders/receivers for each node, and the y-axis represents the total incoming/outgoing transaction value in USD for each node.],
-) <fig:fan_in_out_blockchain>
+// With the minimal threshold set to 10 distinct senders and 10 distinct receivers and the temporal window set to 1 day, we identified _792_ Fan-in clusters and _10775_ Fan-out clusters. Base was a very common source and target of sybil activity, as seen in the scatter plot in @fig:fan_in_out_blockchain.
+
+// #figure(
+//   image("Images/fan_in_out_blockchain.png"),
+//   caption: [Scatter plots of cluster size vs Fan-in and Fan-out financial values for potential Sybil nodes. The x-axis represents the size of the all the distinct senders/receivers for each node, and the y-axis represents the total incoming/outgoing transaction value in USD for each node.],
+// ) <fig:fan_in_out_blockchain>
 
 === Wash Trading Cycle Calculations
-Wash trading is characterized by high-volume, rapid-succession transactions executed to create a false illusion of liquidity or market depth @Cong:2023. We isolated wash trading networks by executing a cypher query that detect directional transaction cycles meeting the following parameters: minimum/maximum cycle length (set to 3-5 hops), minimum USD value (set to 100 USD), maximum USD value loss in percentage (set to 5%) and maximum cycle duration (set to 24 hours). The algorithmic sweep captured extensive cyclic structures (limited to 50 cycles due to computational constraints, yielding 3 completely unique cycles), where the average internal volume of detected wash-trading cycles was _#num[60179.02] USD_ and the average execution time was _18.361_ hours. These represent highly automated, complex, long-running cycles that move significant capital across multiple hops.
+Wash trading is characterized by high-volume, rapid-succession transactions executed to create a false illusion of liquidity or market depth @Cong:2023. We isolated wash trading networks by detecting directional transaction cycles meeting the following parameters:
+- _Minimum/Maximum cycle length_
+- _Minimum USD value per hop_
+- _Maximum USD value loss in percentage_
+- _Maximum cycle duration_
+
+// The algorithmic sweep captured extensive cyclic structures (limited to 50 cycles due to computational constraints, yielding 3 completely unique cycles), where the average internal volume of detected wash-trading cycles was _#num[60179.02] USD_ and the average execution time was _18.361_ hours. These represent highly automated, complex, long-running cycles that move significant capital across multiple hops.
 
 === Smurfing and Structuring Detection
 Smurfing (or structuring) is a prominent money laundering technique where a large sum of capital is divided into smaller, less conspicuous transactions to evade threshold-based compliance detection @Thommandru:2023. In the cctx environment, structuring involves routing multiple transactions with uniform amounts from a single origin address to a single destination address within tight temporal windows.
 
-We designed a Cypher query to isolate potential smurfing behavior based on four heuristic filters:
-- _Minimum Number of Transactions_: At least 5 transfers between the same source and destination address pair.
-- _Temporal Window_: An execution window of under 1 hour (3,600 seconds) between the first and last transfer.
-- _Maximum Coefficient of Variation (CV)_: A threshold of $"CV" <= 0.15$ on transfer amounts to filter for highly uniform values.
-- _Minimum Aggregate Value_: A total transfer value of at least #num[10000] USD to focus on economically significant laundering.
+We designed a method to isolate potential smurfing behavior based on four heuristic filters:
+- _Minimum Number of Transactions between the same source and destination address pair_
+// At least 5 transfers between the same source and destination address pair.
+- _Temporal Window between the first and last transfer_
+// An execution window of under 1 hour (3,600 seconds) between the first and last transfer.
+- _Maximum Coefficient of Variation (CV)_
+// A threshold of $"CV" <= 0.15$ on transfer amounts to filter for highly uniform values.
+- _Minimum Aggregate Value (in USD)_
+// A total transfer value of at least #num[10000] USD to focus on economically significant laundering.
 
-The heuristic sweep was limited to 100 potential smurfing patterns (capped due to computational search limits). Within the flagged structuring clusters:
-- The size of the transaction groups ranged from a minimum of 10 to a maximum of _120_ transfers, with a mean of _22.77_ transactions per cluster.
-- Financial volumes were substantial, with the largest isolated cluster moving exactly _15 million USD_. The median structuring cluster moved _#num[35669.84] USD_, while the mean stood at _#num[248963.02] USD_.
-- Structuring speed was highly rapid: the average time elapsed between the first and last transaction in a cluster was only _27.3 minutes_ (median of _26.4 minutes_).
+// The heuristic sweep was limited to 100 potential smurfing patterns (capped due to computational search limits). Within the flagged structuring clusters:
+// - The size of the transaction groups ranged from a minimum of 10 to a maximum of _120_ transfers, with a mean of _22.77_ transactions per cluster.
+// - Financial volumes were substantial, with the largest isolated cluster moving exactly _15 million USD_. The median structuring cluster moved _#num[35669.84] USD_, while the mean stood at _#num[248963.02] USD_.
+// - Structuring speed was highly rapid: the average time elapsed between the first and last transaction in a cluster was only _27.3 minutes_ (median of _26.4 minutes_).
 
-These metrics highlight that cross-chain smurfing is highly automated, utilizing programmatic scripts to execute dozens of uniform-value transfers within minutes across multiple blockchains.
+// These metrics highlight that cross-chain smurfing is highly automated, utilizing programmatic scripts to execute dozens of uniform-value transfers within minutes across multiple blockchains.
 
 === Fast Drainage
 A critical threat vector in Web3 involves wallet-draining phishing scripts, where compromised private keys or signatures cause an immediate asset flight. Because drainers seek to evade local network blacklists, they immediately route stolen capital across bridges to alternate networks. We tracked fast drainage patterns by filtering for a large amount of tokens being transferred from a node within a short time window.
 
 We searched using the following heuristic parameters:
-- _Minimum USD Value_: At least #num[50000] USD transferred.
-- _Minute Transaction Count_: At least 3 transactions executed.
-- _Block Time Multiplier_: We have a list of average block times for each network, and we multiply this by 5 to define the maximum time window for the transfers.
+- _Minimum Aggregate Value (in USD)_
+- _Minute Transaction Count_
+- _Block Time Multiplier_: We have a list of average block times for each network, and we multiply this by a multiplier to set the maximum time window between transactions.
 
-We found _720_ instances of fast drainage behavior, with a total moved value of _149.58_ million USD. The maximum individual transfer value was _10 million USD_, the mean was _#num[213083.79]_ and the median was _#num[71661.08] USD_. The average time between transfers was _2.65_ seconds and _637_ clusters had no time between transfers. The distribution of these patterns across destination target networks reveals a severe imbalance, visualized in @fig:fast_drainage_blockchain_stats. The premier target for potential fast drainage behavior was _Linea, containing over 600 isolated drainage instances_, followed by _Ethereum with approximately 50 patterns_. This indicates a pronounced architectural or operational preference by malicious drainer networks.
+// We found _720_ instances of fast drainage behavior, with a total moved value of _149.58_ million USD. The maximum individual transfer value was _10 million USD_, the mean was _#num[213083.79]_ and the median was _#num[71661.08] USD_. The average time between transfers was _2.65_ seconds and _637_ clusters had no time between transfers. The distribution of these patterns across destination target networks reveals a severe imbalance, visualized in @fig:fast_drainage_blockchain_stats. The premier target for potential fast drainage behavior was _Linea, containing over 600 isolated drainage instances_, followed by _Ethereum with approximately 50 patterns_. This indicates a pronounced architectural or operational preference by malicious drainer networks.
 
-#figure(
-  image("Images/fast_drainage_blockchain_stats.png"),
-  caption: [Bar charts showing the distribution of potential fast drainage patterns by blockchain and the total moved value in USD for each blockchain.],
-) <fig:fast_drainage_blockchain_stats>
+// #figure(
+//   image("Images/fast_drainage_blockchain_stats.png"),
+//   caption: [Bar charts showing the distribution of potential fast drainage patterns by blockchain and the total moved value in USD for each blockchain.],
+// ) <fig:fast_drainage_blockchain_stats>
 
 == Fee and Usage Analysis
-Protocol fee profiling shows clear differences across bridges. Across has the lowest average source fee and a near-symmetric source/destination fee structure, while Stargate Taxi has the lowest average destination fee. CCTP stands out with a much higher average destination fee than source fee. All the averages are shown in @avg_fees_table.
+Fees are an important aspect of cross-chain transactions, as they can impact the cost and efficiency of using interoperability protocols. Analyzing protocol fees can provide insights into the economic incentives for users. We analyzed the average source and destination fees for each bridge in the dataset. Outliers (transactions where $"src_fee_usd" + "dst_fee_usd" > "fee_usd"$ and `NULL` fees were treated as 0) were removed.
 
-#figure(
-  caption: [Average fee (in USD) for each bridge in the dataset. Outliers have been removed. Rounded to 3 decimal places.],
-)[
-  #set text(size: 7pt, hyphenate: false)
-  #set table(fill: (x, y) => if y == 0 { gray })
-  #table(
-    columns: 3,
-    table.header([*Bridge*], [*Avg Src Fee (USD)*], [*Avg Dst Fee (USD)*]),
-    [CCTP], num[0.7984717421998093], num[4.524504408323653],
-    [Stargate Taxi], num[0.9208073542296791], num[0.09544459715292201],
-    [CCIP], num[2.214479035941734], num[1.3843577449398234],
-    [Across], num[0.49827542708321987], num[0.504067162527289],
-  )
-] <avg_fees_table>
+To further refine the analysis, we also examined the fee structures at the route level, breaking down fees by chain pair. This allowed us to identify patterns and differences in fee structures across different bridges and chains.
 
-To further understand these patterns, we analyzed fee structures at the route level. When fees are broken down by chain pair as seen in @fig:avg_fee_by_chain_pair_and_bridge, CCTP shows notably high destination-side costs on Polygon, Stargate Taxi shows very high source fees for routes originating on Ethereum, and both CCIP and Across also exhibit elevated fees on Ethereum-linked routes compared to other chains. The same route-level view also indicates that CCTP supports fewer chain pairs (out of the analyzed set) than the other protocols.
+For usage volume, we analyzed the percentage of total transactions by chain pair for each bridge, as well as the total USD volume moved by each bridge.
+// Protocol fee profiling shows clear differences across bridges. Across has the lowest average source fee and a near-symmetric source/destination fee structure, while Stargate Taxi has the lowest average destination fee. CCTP stands out with a much higher average destination fee than source fee. All the averages are shown in @avg_fees_table.
 
-#figure(
-  image("Images/avg_fee_by_chain_pair_and_bridge.png"),
-  caption: [Average Fee (in USD) by chain pair for each bridge in the dataset. Outliers have been removed. Rounded to 2 decimal places.],
-  placement: top,
-) <fig:avg_fee_by_chain_pair_and_bridge>
+// #figure(
+//   caption: [Average fee (in USD) for each bridge in the dataset. Outliers have been removed. Rounded to 3 decimal places.],
+// )[
+//   #set text(size: 7pt, hyphenate: false)
+//   #set table(fill: (x, y) => if y == 0 { gray })
+//   #table(
+//     columns: 3,
+//     table.header([*Bridge*], [*Avg Src Fee (USD)*], [*Avg Dst Fee (USD)*]),
+//     [CCTP], num[0.7984717421998093], num[4.524504408323653],
+//     [Stargate Taxi], num[0.9208073542296791], num[0.09544459715292201],
+//     [CCIP], num[2.214479035941734], num[1.3843577449398234],
+//     [Across], num[0.49827542708321987], num[0.504067162527289],
+//   )
+// ] <avg_fees_table>
 
-Usage volume is similarly heterogeneous across protocols. The dataset includes #num[3864421] Across transactions, #num[3291711] Stargate Taxi transactions, #num[592141] CCTP transactions, and #num[11430] CCIP transactions, highlighting a large adoption gap between the two largest bridges and the smaller ones. In total USD moved, Stargate Taxi leads with _#num[10413349757.499273]_, followed by CCTP (_#num[8567499547.37248]_), Across (_#num[5513691572.699947]_), and CCIP (_#num[427714608.21757627]_).
+// To further understand these patterns, we analyzed fee structures at the route level. When fees are broken down by chain pair as seen in @fig:avg_fee_by_chain_pair_and_bridge, CCTP shows notably high destination-side costs on Polygon, Stargate Taxi shows very high source fees for routes originating on Ethereum, and both CCIP and Across also exhibit elevated fees on Ethereum-linked routes compared to other chains. The same route-level view also indicates that CCTP supports fewer chain pairs (out of the analyzed set) than the other protocols.
 
-Combining count and value reveals distinct behavioral profiles: Across processes the most transfers, while CCTP carries larger average transfer sizes despite far fewer transactions. Chain-pair concentration further shows that Arbitrum$arrow.long$Base is dominant in Across and also prominent in Stargate Taxi, where Arbitrum$arrow.long$Optimism is another major corridor; CCIP is most concentrated on BNB Chain$arrow.long$Base, and CCTP is centered on Base$arrow.l.r.long$Arbitrum flows. Overall, repeated dominance of Arbitrum-Base routes across multiple bridges shows that this pair is a critical point of focus for cross-chain transactions.
+// #figure(
+//   image("Images/avg_fee_by_chain_pair_and_bridge.png"),
+//   caption: [Average Fee (in USD) by chain pair for each bridge in the dataset. Outliers have been removed. Rounded to 2 decimal places.],
+//   placement: top,
+// ) <fig:avg_fee_by_chain_pair_and_bridge>
+
+// Usage volume is similarly heterogeneous across protocols. The dataset includes #num[3864421] Across transactions, #num[3291711] Stargate Taxi transactions, #num[592141] CCTP transactions, and #num[11430] CCIP transactions, highlighting a large adoption gap between the two largest bridges and the smaller ones. In total USD moved, Stargate Taxi leads with _#num[10413349757.499273]_, followed by CCTP (_#num[8567499547.37248]_), Across (_#num[5513691572.699947]_), and CCIP (_#num[427714608.21757627]_).
+
+// Combining count and value reveals distinct behavioral profiles: Across processes the most transfers, while CCTP carries larger average transfer sizes despite far fewer transactions. Chain-pair concentration further shows that Arbitrum$arrow.long$Base is dominant in Across and also prominent in Stargate Taxi, where Arbitrum$arrow.long$Optimism is another major corridor; CCIP is most concentrated on BNB Chain$arrow.long$Base, and CCTP is centered on Base$arrow.l.r.long$Arbitrum flows. Overall, repeated dominance of Arbitrum-Base routes across multiple bridges shows that this pair is a critical point of focus for cross-chain transactions.
 
 = Implementation
+The InteropPatterns framework is implemented in _Python_ (using `Marimo` as a `Jupyter Notebook` alternative, `Polars` for data manipulation and `ADBC` for database connectivity) and _Neo4j_ (for graph database modeling and querying). Neo4j's APOC and Graph Data Science libraries are leveraged for advanced graph analytics, including community detection, path finding, and centrality measurements. For data collection, we utilize the XChainDataGen framework, built in Python.
+
+The dataset used in this work was obtained from a large-scale collection run spanning June to December 2024. It covers 4 prominent protocols: Circle CCTP (V1), Chainlink CCIP, Across Protocol, and Stargate Finance (operating in Taxi mode). The Stargate Bus configuration was intentionally excluded because it utilizes batched state updates that bundle multiple independent user transfers into a single transaction, obfuscating individual user-level interactions and blocking granular matching.
+
+The target networks include twelve major blockchains: Ethereum, Avalanche, BNB Chain, Base, Linea, Scroll, Optimism, Arbitrum, Polygon, Ronin, and Gnosis. The raw data, delivered as PostgreSQL database dumps, was imported locally in approximately 11 minutes. The dataset was in the form of a PostgreSQL dump, which was imported into a local PostgreSQL database using the `psql -U` command for each bridge (table).
+
+The finalized graph database consists of _#num[11285753]_ cctxs, transporting a total value of _28 billion USD_. Structurally, the network represents _#num[3612029]_ unique nodes linked by _#num[7759703]_ directed relationships.
 
 = Experimental Evaluation
 
