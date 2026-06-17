@@ -16,11 +16,13 @@ Interledger
 Keccak
 layerzero
 Linea
+marimo
 Mehlhorn
 misbehaviors
 Multichain
 permissioned
 permissionless
+psql
 rollup
 Ronin
 Saggese
@@ -30,6 +32,7 @@ Stargate
 Thommandru
 thresholding
 Trustlessness
+untampered
 Vitalik
 XCDG
 xchainwatcher
