@@ -181,7 +181,7 @@ $ <avg_dominant_bridge_proportion>
 // These results confirm that SCC possesses the lowest false-positive rate, successfully isolating tightly bounded, single-bridge volume loops without picking organic multi-bridge routing hubs. This also shows that manipulators isolate their capital inside a single protocol to optimize yield or farm specific campaigns.
 
 === SCC optimization
-To scientifically test the performance of community detection in isolating these artificial cctxs, we evaluated the structural isolation of candidate networks using a conductance sweep analysis @Andersen:2007. Because obfuscation rings and fraudulent networks typically limit their exposure to the broader graph, their true communities should exhibit low conductance, meaning the vast majority of their transaction volume is strictly internal. To verify this, we took the top 500 communities identified by SCC, expanded them to include their immediate 1-hop neighborhoods (to minimize computational complexity), and ranked the nodes using a Personalized PageRank @Brin:1998.
+To scientifically test the performance of community detection in isolating these artificial cctxs, we evaluated the structural isolation of candidate networks using a conductance sweep analysis @Andersen:2007. Because obfuscation rings and fraudulent networks typically limit their exposure to the broader graph, their true communities should exhibit low conductance, meaning the vast majority of their transaction volume is strictly internal. To verify this, we took the top 500 communities identified by SCC, expanded them to include their immediate 1-hop neighborhoods (to minimize computational complexity) and ranked the nodes using a Personalized PageRank @Brin:1998.
 
 The Personalized PageRank update for a node $A$ can be expressed as:
 $
@@ -211,7 +211,7 @@ To further refine the SCC candidate set, we also performed a local seed expansio
 
 // This procedure generated _3783_ seed expansions, of which _2493_ produced conductance values below the high-confidence threshold $Phi < 0.35$. The distribution of seed expansion distributed by optimal conductance is shown in @fig:seed_conductance_scc.
 
-These low-conductance expansions identify more internally cohesive substructures than the raw SCC cores alone, and therefore provide a practical way to prioritize the most suspicious neighborhoods in an otherwise unsupervised setting. Importantly, this step should be interpreted as a candidate-ranking mechanism rather than a definitive proof of artificial activity: it highlights the SCC neighborhoods that are most structurally isolated and most likely to contain obfuscation behavior, but it does not by itself establish malicious intent.
+These low-conductance expansions identify tighter and more internally cohesive substructures than the raw SCC cores alone, and therefore provide a practical way to prioritize the most suspicious neighborhoods in an otherwise unsupervised setting. Importantly, this step should be interpreted as a candidate-ranking mechanism rather than a definitive proof of artificial activity: it highlights the SCC neighborhoods that are most structurally isolated and most likely to contain obfuscation behavior, but it does not by itself establish malicious intent.
 
 // #figure(
 //   image("Images/scc_seed_conductance_distribution.svg"),
@@ -221,6 +221,7 @@ These low-conductance expansions identify more internally cohesive substructures
 
 == Advanced Security Analytics
 Given the existence of various attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, we designed specific heuristics to detect and analyze these behaviors. The following sections detail the methodologies for detecting various malicious behaviors.
+
 === Sybil Node Detection
 Sybil attacks involve a single entity creating an array of nodes to spoof identities or dominate network authority @Iqbal:2021. In the cross-chain context, Sybil behavior is exposed by capturing extreme Fan-in and Fan-out topological patterns. We defined the following heuristic parameters to flag potential Sybil nodes:
 - _Minimum Distinct Senders/Receivers_
@@ -421,23 +422,22 @@ To further understand these patterns, we analyzed fee structures at the route le
   placement: bottom,
 ) <fig:avg_fee_by_chain_pair_and_bridge>
 
-Usage volume is similarly heterogeneous across protocols. The dataset includes #num[3864421] Across transactions, #num[3291711] Stargate Taxi transactions, #num[592141] CCTP transactions, and #num[11430] CCIP transactions, highlighting a large adoption gap between the two largest bridges and the smaller ones. In total USD moved, Stargate Taxi leads with _#num[10413349757.499273]_, followed by CCTP (_#num[8567499547.37248]_), Across (_#num[5513691572.699947]_), and CCIP (_#num[427714608.21757627]_).
+Usage volume is similarly heterogeneous across protocols. The dataset includes #num[3864421] Across transactions, #num[3291711] Stargate Taxi transactions, #num[592141] CCTP transactions, and #num[11430] CCIP transactions, highlighting a large adoption gap between the two largest bridges and the smaller ones. In total USD moved, Stargate Taxi leads with _#num[10413349757.499273]_, followed by CCTP (_#num[8567499547.37248]_), Across (_#num[5513691572.699947]_) and CCIP (_#num[427714608.21757627]_).
 
 Combining count and value reveals distinct behavioral profiles: Across processes the most transfers, while CCTP carries larger average transfer sizes despite far fewer transactions. Chain-pair concentration further shows that Arbitrum$arrow.long$Base is dominant in Across and also prominent in Stargate Taxi, where Arbitrum$arrow.long$Optimism is another major corridor; CCIP is most concentrated on BNB Chain$arrow.long$Base, and CCTP is centered on Base$arrow.l.r.long$Arbitrum flows. Overall, repeated dominance of Arbitrum-Base routes across multiple bridges shows that this pair is a critical point of focus for cross-chain transactions.
 
 = Conclusion
 By mapping over 11.28 million transactions, our unsupervised graph analytics exposed the structural characteristics of cross-chain misbehavior. We demonstrated that cross-chain mixing paths can be programmatically traced across dozens of hops, and that synthetic volume inflation is highly concentrated within single-bridge boundaries. Furthermore, topological features successfully isolated automated wash-trading cycles and flagged Linea as a major recipient of phishing drainage flows.
 
-== Discussion and Current Limitations
-=== Relational vs. Graph Query Complexity
 Switching from a relational database to a graph database was instrumental in enabling this analysis, as it allowed us to efficiently model and query the complex relationships between transactions, addresses, and chains. The use of graph algorithms and heuristics provided insights that would have been difficult to obtain using traditional relational database techniques. This highlights the importance of choosing the right data modeling approach for analyzing complex systems like cross-chain transactions.
 
-=== Practical Limitations
+== Limitations
 Despite its robust performance, the InteropPatterns framework operates under these key limitations:
 - The detection approach in this study was totally unsupervised and heuristic-based, which may lead to false positives.
 - This approach does not work in a real-time setting, as it relies on historical data and batch processing.
 - Mapping the address-chain pair to a user/wallet, as done here, ignores the fact that a single user may control multiple addresses.
 - While Direct Node Access ensures access to untampered canonical ledger records, handling raw blockchain event logs directly requires highly resilient connection strategies and is very slow due to API rate limits and the sheer volume of data.
+
 == Comparison with Alternative Approaches
 InteropPatterns provides a comprehensive analysis of both the economic and security aspects of cross-chain transactions using graph-based techniques. Other approaches either analyze using traditional relational databases or focus on machine learning techniques for anomaly detection, which may not capture the complex relationships and patterns in cross-chain transactions as effectively as graph-based techniques.
 
