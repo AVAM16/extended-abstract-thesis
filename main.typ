@@ -66,7 +66,7 @@ To address these challenges, InteropPatterns deploys unsupervised graph techniqu
 
 We ingested over _11.28_ million matched cross-chain transactions representing _28.20 billion USD_ in volume across _four_ (one bridge was discarded due to batching issues) bridges and _eleven_ blockchains. Our heuristics identified _221_ multi-hop mixing paths, _#num[34655]_ strongly connected components, _792_ Fan-in Sybil clusters, _#num[10775]_ Fan-out Sybil clusters, _3_ unique wash trading cycles, _100_ smurfing clusters, and _720_ fast drainage patterns. The findings reveal the existence of multiple attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, highlighting the critical need for enhanced monitoring and security measures in the rapidly evolving multi-chain ecosystem.
 
-The usage and fee analysis also revealed significant heterogeneity across protocols, with Across having the lowest average source + destination fee, and CCTP showing a much higher average destination fee than source fee. CCTP also carries an unusually high total USD volume, indicating that it is used for larger transfers than the other protocols.
+The usage and fee analysis also revealed significant heterogeneity across protocols, with Across having the lowest average sum of source and destination fee, and CCTP showing a much higher average destination fee than source fee. CCTP also carries an unusually high total USD volume, indicating that it is used for larger transfers than the other protocols.
 
 The main contributions of this paper are:
 - A data collection architecture that bypasses third-party APIs and directly queries blockchain nodes, ensuring complete data integrity and granularity.
