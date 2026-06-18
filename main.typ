@@ -1,6 +1,8 @@
 #import "@preview/charged-ieee:0.1.4": ieee
 #import "@preview/zero:0.6.1": num, set-group, set-num, set-round
 
+#show raw: set text(size: 7.5pt)
+
 #set-group(
   size: 3,
   separator: sym.space.thin,
@@ -13,68 +15,73 @@
 #show: ieee.with(
   title: [InteropPatterns: Data-Driven Analysis of Cross-Chain Transactions and Protocols],
   abstract: [
-    Decentralized finance (DeFi) has pushed the rapid proliferation of heterogeneous blockchain networks, requiring cross-chain communication protocols to bridge assets and state. However, the lack of standardization and granularity in existing cross-chain metrics makes tracking network behaviors, transaction flows, and security threats highly challenging. This paper presents InteropPatterns, an end-to-end framework to ingest, model, and analyze cross-chain transaction (cctx) patterns using a data-driven graph approach. Bypassing proprietary APIs and data aggregators, InteropPatterns utilizes direct node access to ingest cross-chain transactions. We map this multi-chain transaction network into a highly optimized graph database, ideal for this purpose. Utilizing unsupervised graph techniques (including Strongly and Weakly Connected Components and personalized PageRank conductance sweeps), we systematically detect fraud or inflating communities. Using path expansion, among other graph techniques, we evaluate potential security anomalies, find and isolate clusters of Sybil activity, wash trading cycles, smurfing structures, and fast drainer phishing schemes. Modeling the data into a graph database also allowed an efficient analysis of fee structures and usage patterns across bridges and chains.
-
-    To test the effectiveness of our approach, we ingested over 11.28 million matched cross-chain transactions representing 28.20 billion USD in volume across five bridges and eleven blockchains. In the database, we have 3.61 million entities (address-chain pairs). Our heuristics identified 221 multi-hop mixing paths, #num[34655] strongly connected components, 792 Fan-in Sybil clusters, #num[10775] Fan-out Sybil clusters, 3 unique wash trading cycles, 100 smurfing clusters, and 720 fast drainage patterns.
-    The findings reveal the existence of multiple attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, highlighting the critical need for enhanced monitoring and security measures in the rapidly evolving multi-chain ecosystem.
+    Decentralized finance (DeFi) has pushed the rapid proliferation of heterogeneous blockchain networks, requiring cross-chain communication protocols to bridge assets and state. However, the lack of standardization and granularity in existing cross-chain metrics makes tracking network behaviors, transaction flows, and security threats highly challenging. This paper presents InteropPatterns, a framework to ingest, model, and analyze cross-chain transaction (cctx) patterns using a data-driven graph approach. Bypassing proprietary APIs and data aggregators, InteropPatterns utilizes direct node access to ingest cctxs.
+    We map this multi-chain transaction network into a graph database that fits this purpose. Utilizing unsupervised graph techniques (including Strongly and Weakly Connected Components and personalized PageRank conductance sweeps), we systematically detect fraud or inflating communities. Using path expansion, among other graph techniques, we evaluate potential security anomalies, find and isolate clusters of Sybil activity, wash trading cycles, smurfing structures, and fast drainer phishing schemes. Modeling the data into a graph database also allowed an efficient analysis of fee structures and usage patterns across bridges and blockchains.
+    To test the effectiveness of our approach, we ingested over 11.28 million matched cross-chain transactions representing 28.20 billion USD in volume across five bridges and eleven blockchains. Our heuristics identified 221 multi-hop mixing paths, #num[34655] strongly connected components, 792 Fan-in Sybil clusters, #num[10775] Fan-out Sybil clusters, 3 unique wash trading cycles, 100 smurfing clusters, and 720 fast drainage patterns.
   ],
-  authors: (
-    (
-      name: "Artur Martins",
-      department: [Student],
-      organization: [INESC-ID],
-      location: [Lisbon, Portugal],
-      email: "artur.martins@tecnico.ulisboa.pt",
-    ),
-    (
-      name: "André Augusto",
-      department: [Researcher],
-      organization: [INESC-ID],
-      location: [Lisbon, Portugal],
-      email: "andre.augusto@tecnico.ulisboa.pt",
-    ),
-    (
-      name: "André Vasconcelos",
-      department: [Professor],
-      organization: [INESC-ID],
-      location: [Lisbon, Portugal],
-      email: "andre.vasconcelos@tecnico.ulisboa.pt",
-    ),
-    (
-      name: "Miguel Correia",
-      department: [Professor],
-      organization: [INESC-ID],
-      location: [Lisbon, Portugal],
-      email: "miguel.p.correia@tecnico.ulisboa.pt",
-    ),
-  ),
+  // authors: (
+  //   (
+  //     name: "Artur Martins",
+  //     department: [INESC-ID],
+  //     organization: [Instituto Superior Técnico],
+  //     location: [Lisbon, Portugal],
+  //     email: "artur.martins@tecnico.ulisboa.pt",
+  //   ),
+  //   (
+  //     name: "André Augusto",
+  //     department: [INESC-ID],
+  //     organization: [Instituto Superior Técnico],
+  //     location: [Lisbon, Portugal],
+  //     email: "andre.augusto@tecnico.ulisboa.pt",
+  //   ),
+  //   (
+  //     name: "André Vasconcelos",
+  //     department: [INESC-ID],
+  //     organization: [Instituto Superior Técnico],
+  //     location: [Lisbon, Portugal],
+  //     email: "andre.vasconcelos@tecnico.ulisboa.pt",
+  //   ),
+  //   (
+  //     name: "Miguel Correia",
+  //     department: [INESC-ID],
+  //     organization: [Instituto Superior Técnico],
+  //     location: [Lisbon, Portugal],
+  //     email: "miguel.p.correia@tecnico.ulisboa.pt",
+  //   ),
+  // ),
   index-terms: ("Blockchain", "Interoperability", "Cross-Chain Communication"),
   bibliography: bibliography("refs.bib"),
 )
 
 = Introduction
-Blockchain architectures are traditionally monolithic and isolated, creating independent ecosystems incapable of native communication @Li:2023. As the decentralized ecosystem proliferated, interoperability mechanisms (bridges, relays, and cross-chain message-passing networks) became vital to bridge assets and state across distinct networks @Wei:2022. Early conceptual mechanisms, such as Ripple's Interledger Protocol (ILP) in 2012 @vanGlabbeek2023 and early notary frameworks @Haugum:2022, set the foundation for contemporary protocols. Vitalik Buterin's landmark 2016 work, _Chain Interoperability_, formalized the structure and needs of these solutions @Wei:2022. However, cross-chain communication has introduced severe systemic risks, with security incidents inflicting over _3 billion USD_ in cumulative losses as of 2024 @Rafael:2024.
+Blockchain networks traditionally operate as isolated silos, lacking built-in mechanisms for cross-chain communication @Li:2023. As the decentralized ecosystem proliferated, interoperability mechanisms (bridges, relays, and cross-chain message-passing networks) became vital to bridge assets and state across distinct networks @Wei:2022. Early conceived mechanisms, such as Ripple's Interledger Protocol (ILP) in 2012 @vanGlabbeek2023 and early notary frameworks @Haugum:2022, set the foundation for contemporary protocols. Vitalik Buterin's landmark 2016 work, _Chain Interoperability_, formalized the structure and needs of these solutions @Wei:2022. However, cross-chain communication has introduced severe systemic risks, with security incidents inflicting over _3 billion USD_ in cumulative losses as of 2024 @Rafael:2024.
 
-Beyond serious security breaches, public blockchain metrics are heavily distorted. Popular ecosystem aggregators fail to provide granular, real-time tracking, and published numbers like Total Value Locked (TVL) are frequently inflated by double-counting or multi-hop synthetic transaction rings @Saggese:2025. This paper introduces InteropPatterns, a data engineering and graph analytics solution focused on extracting actionable intelligence directly from raw blockchain events. We investigate how to systematically ingest multi-chain data without third-party dependencies, model heterogeneous flows, and deploy unsupervised graph techniques to surface malicious behaviors.
+Beyond serious security breaches, public blockchain metrics are heavily distorted. Popular ecosystem aggregators fail to provide granular, real-time tracking, and published numbers like Total Value Locked (TVL) are frequently inflated by double-counting or multi-hop synthetic transaction rings @Saggese:2025.
+
+Cross-chain bridges are solutions that enable interoperability between heterogeneous blockchains. In contrast to the underlying blockchains, the bridges often provide inferior security guarantees @Jakob:2024.
+
+This paper introduces InteropPatterns, a data engineering and graph analytics solution focused on extracting actionable intelligence directly from raw blockchain events. We investigate how to systematically ingest multi-chain data without third-party dependencies, model heterogeneous flows, and deploy unsupervised graph techniques to surface malicious behaviors.
 
 To address these challenges, InteropPatterns deploys unsupervised graph techniques to systematically detect fraudulent or volume-inflating communities. Specifically, we leverage path expansion algorithms to evaluate security anomalies and isolate coordinated behaviors, such as clusters of Sybil activity, wash trading cycles, multi-hop smurfing structures, and fast-draining phishing schemes. Furthermore, representing the data within a graph environment enables high-performance path queries to analyze economic fee structures and transaction routes across distinct bridges and networks.
 
-We ingested over _11.28_ million matched cross-chain transactions representing _28.20 billion USD_ in volume across _five_ bridges and _twelve_ blockchains. Our heuristics identified _221_ multi-hop mixing paths, _#num[34655]_ strongly connected components, _792_ Fan-in Sybil clusters, _#num[10775]_ Fan-out Sybil clusters, _3_ unique wash trading cycles, _100_ smurfing clusters, and _720_ fast drainage patterns. The findings reveal the existence of multiple attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, highlighting the critical need for enhanced monitoring and security measures in the rapidly evolving multi-chain ecosystem.
+We ingested over _11.28_ million matched cross-chain transactions representing _28.20 billion USD_ in volume across _four_ (one bridge was discarded due to batching issues) bridges and _eleven_ blockchains. Our heuristics identified _221_ multi-hop mixing paths, _#num[34655]_ strongly connected components, _792_ Fan-in Sybil clusters, _#num[10775]_ Fan-out Sybil clusters, _3_ unique wash trading cycles, _100_ smurfing clusters, and _720_ fast drainage patterns. The findings reveal the existence of multiple attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, highlighting the critical need for enhanced monitoring and security measures in the rapidly evolving multi-chain ecosystem.
 
 The usage and fee analysis also revealed significant heterogeneity across protocols, with Across having the lowest average source + destination fee, and CCTP showing a much higher average destination fee than source fee. CCTP also carries an unusually high total USD volume, indicating that it is used for larger transfers than the other protocols.
 
 The main contributions of this paper are:
-- We use a data collection architecture that bypasses third-party APIs and directly queries blockchain nodes, ensuring complete data integrity and granularity.
+- A data collection architecture that bypasses third-party APIs and directly queries blockchain nodes, ensuring complete data integrity and granularity.
 - We model the cross-chain transaction network as a graph database, enabling efficient querying and analysis of complex relationships between transactions, addresses, and chains.
 - We apply unsupervised graph techniques to detect various types of malicious behaviors, including cross-chain mixing, synthetic volume inflation, wash trading, smurfing, and fast drainage patterns.
 - We analyze fee structures and usage patterns across different bridges and chains, providing insights into the economic aspects of cross-chain transactions.
 
+The next chapters detail the related work, data collection methodology (including graph modeling), data analysis techniques, implementation details, evaluation results, and the conclusions.
+
 = Related Work
-Key contributions in this space fall into these main areas: cctx data extraction frameworks, rule-based security monitors, and abnormal account detection.
+This section reviews and discusses the most relevant literature on cross-chain datasets and analytical tools. These studies provide valuable insights for designing the proposed InteropPatterns framework.
 
 _XChainDataGen (XCDG)_ @Andre:2025 is a modular and extensible framework that extracts cross-chain data across 5 bridges and 11 blockchains. While XCDG enables reproducible experiments and highlights critical latency-security trade-offs, its scope is restricted to EVM-compatible networks and lacks any downstream security analytics.
 
-_XChainWatcher_ @Andre:xchainwatcher proposes a pluggable monitoring framework leveraging a Datalog-based execution engine to enforce cross-chain invariant rules. Although it successfully detected Nomad and Ronin finality violations and attack patterns across an 81K transaction corpus, its rule-modeling process remains highly manual and tightly coupled to specific bridge semantics, limiting its scalability.
+_XChainWatcher_ @Andre:xchainwatcher is a pluggable monitoring framework leveraging a Datalog-based execution engine to enforce cross-chain invariant rules. Although it successfully detected Nomad and Ronin finality violations and attack patterns across an 81K transaction corpus, its rule-modeling process remains highly manual and tightly coupled to specific bridge semantics, limiting its scalability.
 
 _CrossAAD_ @Lin:2025 implements a machine learning (supervised) approach to identify abnormal cross-chain accounts. Using a dataset of 425K transactions crawled from the now-defunct Multichain bridge, the authors engineered nineteen statistical features and utilized XGBoost classifiers. While achieving robust predictive precision, the study's generalizability is constrained by its focus on a single, deprecated protocol. Similarly, _BlockMAP_ @Cao:2025 presents a real-world corpus of 200K transactions to analyze temporal trends and circular transfers, but is entirely limited to the MAP protocol's single-bridge architecture.
 
@@ -85,25 +92,25 @@ InteropPatterns introduces a first-of-its-kind multi-bridge graph database repre
 It is superior to other approaches in terms of data accuracy, scalability, and the ability to detect complex, multi-hop patterns of malicious behavior. It is not effective in real-time detection due to the computational complexity of graph analytics, but it provides a powerful tool for forensic analysis and understanding the underlying structure of cross-chain transactions. Additionally, direct node access is slower than using APIs, but it provides a much more complete and accurate dataset, which is crucial for the type of analysis we are performing. Unsupervised graph techniques are more effective at detecting complex patterns of malicious behavior that may not be captured by static rules or supervised learning models, but they can also produce false positives and require careful interpretation.
 
 = Data Collection
-To guarantee data integrity and granularity, InteropPatterns bypasses proprietary APIs, centralized web explorers, and historical aggregators. These traditional data sources impose severe constraints, including rate limitations, latency and potential alterations @Shankar:2024. Instead, InteropPatterns utilizes the XChainDataGen @Andre:2025 transaction searcher to directly query blockchain nodes for raw event logs, transaction receipts, and block metadata. This approach ensures that all data is obtained from the canonical ledger, providing a complete and unfiltered view of cross-chain activity.
+To guarantee data integrity and granularity, InteropPatterns bypasses proprietary APIs, centralized web explorers, and historical aggregators. These traditional data sources impose severe constraints, including rate limitations, latency and potential alterations @Shankar:2024. Instead, InteropPatterns utilizes the XChainDataGen transaction searcher to directly query blockchain nodes for raw event logs, transaction receipts, and block metadata. This approach ensures that all data is obtained from the canonical ledger, providing a complete and unfiltered view of cross-chain activity.
 
 == Data Retrieval Methodology
 The first step in the data collection process was to evaluate all data retrieval methodologies:
 - _Blockchain Data Aggregators_: Platforms such as DeFiLlama and Dune Analytics provide unified queries but rely on off-chain servers, customized non-standard balance functions, or proprietary routing APIs that introduce latency and downtime @Shankar:2024. These platforms lack the event-level historical completeness required for forensic-grade anomaly tracing.
-- _Bridge APIs_: Protocol-specific APIs (such as the LayerZero Scan API) offer convenient query layers but impose severe rate-limits, are subject to sudden schema changes, and deliver pre-curated data that may omit failed executions or silent state rollbacks.
+- _Bridge APIs_: Protocol-specific APIs offer convenient query layers but impose severe rate-limits, are subject to sudden schema changes, and deliver pre-curated data that may omit failed executions or silent state rollbacks.
 - _Blockchain Explorers_: Standard web scrapers targeting services like Etherscan suffer from high latency, API rate-limiting, and inconsistent representations across different network explorers, rendering them unsuitable for high-throughput transactional matching.
-- _Direct Node Access_: Involves connecting directly to the nodes of the blockchains involved in cross-chain transactions. This method allows for comprehensive data collection, as it provides access to all transaction data without relying on third-party services. It covers Ethereum-based and Solana blockchains, which are the most relevant for this work. The main drawback of this approach is the complexity of implementation and the need for significant computational resources to process and store the data.
+- _Direct Node Access_: Involves connecting directly to the nodes of the blockchains involved in cctxs. This method allows for comprehensive data collection, as it provides access to all transaction data without relying on third-party services. The main drawback of this approach is the complexity of implementation and the need for significant computational resources to process and store the data.
 
 Direct Node Access, while demanding substantial local storage and complex parsing engines, bypasses these structural vulnerabilities. It guarantees absolute access to raw event logs and transaction receipts directly from the canonical ledger.
 
-To validate the collection pipeline, a lightweight prototype was initially constructed. While highly concurrent, a more flexible, production-grade ingestion engine was an upgraded (since its original release) version of XChainDataGen @Andre:2025.
+XChainDataGen was chosen as the data collection tool because it provides a robust, low-level block-scanning foundation, allowing us to bypass the development of raw RPC parsing routines and transaction-matching logic. Instead, we focused our engineering contributions on designing the entire processing pipelines, graph modeling workflows, and analysis modules. These high-throughput normalization and graph-ingestion systems are entirely novel contributions of this work and were built from the ground up to enable our downstream graph analytics.
 
 // The dataset used in this work was obtained from a large-scale collection run spanning June to December 2024. It covers 4 prominent protocols: Circle CCTP (V1), Chainlink CCIP, Across Protocol, and Stargate Finance (operating in Taxi mode). The Stargate Bus configuration was intentionally excluded because it utilizes batched state updates that bundle multiple independent user transfers into a single transaction, obfuscating individual user-level interactions and blocking granular matching.
 
 // The target networks include twelve major blockchains: Ethereum, Avalanche, BNB Chain, Base, Linea, Scroll, Optimism, Arbitrum, Polygon, Ronin, and Gnosis. The raw data, delivered as PostgreSQL database dumps, was imported locally in approximately 11 minutes.
 
 == Graph Modeling
-Relational schemas struggle with deep multi-hop traversals due to expensive recursive join operations. To support high-performance path queries, the matched transactions were mapped into a graph environment. Each unique address-chain pair was modeled as a distinct node, and each cross-chain transaction (cctx) was represented as a directed edge connecting the source and destination nodes. This structure allows for efficient traversal and analysis of complex multi-hop paths. Each row of the original relational database corresponds to a single cross-chain transaction and two nodes (source and destination).
+Relational schemas struggle with deep multi-hop traversals due to expensive recursive join operations. To support high-performance path queries, the matched transactions are mapped into a graph environment. Each unique address-chain pair is modeled as a distinct node, and each cross-chain transaction (cctx) is represented as a directed edge connecting the source and destination nodes. This structure allows for efficient traversal and analysis of complex multi-hop paths. Each row of the original relational database corresponds to a single cctx and two nodes (source and destination).
 // For data manipulation, the pipeline utilizes the `polars` library in Python, extracting data via the `read_database_uri` function over the novel `ADBC` (Arrow Database Connectivity) engine. ADBC completely bypasses the socket-level overhead of traditional ORMs (like SQLAlchemy) and outpaces specialized engines like `connectorx`, reducing the graph database conversion time to under five minutes.
 
 The normalized graph database is modeled with the following schema:
@@ -112,9 +119,9 @@ The normalized graph database is modeled with the following schema:
   - `blockchain`: The specific blockchain network.
 - _SENT Relationships_: Directed edges representing cctxs from a source user to a destination user, having the properties:
   - `amount_usd`: The fiat value of the transaction in USD.
-  - `src_timestamp` / `dst_timestamp`: Unix timestamps on the source and destination chains.
-  - `src_fee_usd` / `dst_fee_usd`: Transaction fees in USD.
-  - `src_transaction_hash` / `dst_transaction_hash`: Transaction hashes.
+  - `src_timestamp`/`dst_timestamp`: Unix timestamps on the source and destination chains.
+  - `src_fee_usd`/`dst_fee_usd`: Transaction fees in USD.
+  - `src_transaction_hash`/`dst_transaction_hash`: Transaction hashes.
   - `bridge`: The cross-chain bridge protocol utilized.
 
 // The finalized graph database consists of exactly _#num[11285753]_ cctxs, transporting a total value of _28 billion USD_. Structurally, the network represents _#num[3612029]_ unique nodes linked by _#num[7759703]_ directed relationships.
@@ -122,12 +129,13 @@ The normalized graph database is modeled with the following schema:
 The entire pipeline for processing dumps from a relational database, normalizing the data, and importing it into the graph database is shown in @fig:graph_normalization.
 
 #figure(
-  image("Images/IntoNeo4j.pdf"),
+  image("Images/IntoNeo4j.pdf", width: 60%),
   caption: [Graph Database Normalization Process],
+  placement: top,
 ) <fig:graph_normalization>
 
 = Data Analysis
-The main contribution of this work is the application of graph analytics to cross-chain transaction data. By modeling the data as a graph, we can apply various algorithms and heuristics to detect patterns of malicious behavior, analyze fee structures, and understand usage patterns across different bridges and chains.
+The main contribution of this work is the application of graph analytics to cctx data. By modeling the data as a graph, we can apply various algorithms and heuristics to detect patterns of malicious behavior, analyze fee structures, and understand usage patterns across different bridges and chains.
 == Cross-Chain Mixing Heuristics
 Malicious entities routinely utilize multi-hop cross-chain paths to obfuscate the flow of illicit funds, separating the criminal origin from the eventual cash-out point. To systematically flag potential mixing paths without any previous labels, we implemented a precise heuristic query using path expansion techniques. The query isolates transaction paths matching the following criteria:
 - _Minimum/Maximum path length_
@@ -154,11 +162,11 @@ To expose artificial volume inflation (synthetic transactions in a closed commun
 === Evaluation of Algorithms
 Three distinct community detection algorithms were evaluated over the global graph topology:
 
-- _Weakly Connected Components (WCC)_: WCC groups nodes that are reachable from each other regardless of edge direction @Anderson:1991.
+- _Weakly Connected Components (WCC)_ groups nodes that are reachable from each other regardless of edge direction @Anderson:1991.
 // The global sweep identified #num[163027] components. The largest component meeting our threshold filter (5000 nodes) contained #num[1339] nodes and #num[1339] edges.
-- _Louvain_: Louvain is a hierarchical clustering algorithm that optimizes modularity, which measures the density of edges within communities compared to edges between communities @Lu:2015.
+- _Louvain_ is a hierarchical clustering algorithm that optimizes modularity, which measures the density of edges within communities compared to edges between communities @Lu:2015.
 // It generated #num[244091] communities, where the largest sub-5,000 node community contained #num[1614] nodes and #num[7717] edges.
-- _Strongly Connected Components (SCC)_: SCC identifies subgraphs where a directed path exists between every pair of nodes @Mehlhorn:2017. Because substantial capital is rarely abandoned in transit, artificial volume loops require funds to be cycled back to the originating address or an entity under the same controller, forming closed, directed topological loops.
+- _Strongly Connected Components (SCC)_ identifies subgraphs where a directed path exists between every pair of nodes @Mehlhorn:2017. Because substantial capital is rarely abandoned in transit, artificial volume loops require funds to be cycled back to the originating address or an entity under the same controller, forming closed, directed topological loops.
 // SCC identified #num[34655] strongly connected components, with the largest containing 194 nodes and 337 edges.
 
 To measure the structural isolation and evaluate whether these communities represent single-bridge loops, we calculated the Average Dominant Bridge Proportion. Let $C$ be the set of all evaluated communities, and let $T_c$ be the set of all transactions within a specific community $c in C$. Let $B_c$ represent the set of all unique bridges utilized in community $c$, and let $"bridge"(t)$ denote the bridge used by transaction $t$.
@@ -188,14 +196,14 @@ $
   "PR"(A) = (1-d)v_A + d sum_(T in M_A) "PR"(T)/C(T)
 $ <page_rank_formula>
 
-Where $d$ is the damping factor, set to 0.85; $M_A$ is the set of nodes pointing to $A$, and $C(T)$ is the out-degree of node $T$. The personalization vector $v_A$ is defined as $v_A = 1 slash abs(S)$ if node $A$ belongs to our original community core $S$, and $v_A = 0$ otherwise. This ensures that the random walk constantly restarts within the suspected community, keeping the highest scores localized strictly to the relevant neighborhood.
+\ Where $d$ is the damping factor, set to 0.85; $M_A$ is the set of nodes pointing to $A$, and $C(T)$ is the out-degree of node $T$. The personalization vector $v_A$ is defined as $v_A = 1 slash abs(S)$ if node $A$ belongs to our original community core $S$, and $v_A = 0$ otherwise. This ensures that the random walk constantly restarts within the suspected community, keeping the highest scores localized strictly to the relevant neighborhood.
 
 By iteratively calculating the conductance across these clusters, we can plot a profile that reveals the optimal mathematical boundary of each suspected fraudulent community. Conductance ($Phi$) evaluates the proportion of a cluster's transaction volume that leaks outside of its boundaries. For a given set of nodes $S$, the conductance is defined as:
 $
   Phi(S) = "Cut"(S) / "Vol"(S)
 $ <conductance_formula>
 
-Where $"Cut"(S)$ is the total weight of the edges with exactly one endpoint in $S$ and the other endpoint outside of $S$, and $"Vol"(S)$ is the total volume (sum of degrees or transaction weights) of all nodes within the set $S$. A strict obfuscation ring isolating its funds will try to minimize this ratio, yielding a low conductance close to $0$.
+\ Where $"Cut"(S)$ is the total weight of the edges with exactly one endpoint in $S$ and the other endpoint outside of $S$, and $"Vol"(S)$ is the total volume (sum of degrees or transaction weights) of all nodes within the set $S$. A strict obfuscation ring isolating its funds will try to minimize this ratio, yielding a low conductance close to $0$.
 
 // SCC identified #num[34655] strongly connected components, with the largest containing 194 nodes and 337 edges. The optimal subgraphs yielded a Median Optimal Conductance of _0.208_, requiring the pruning of only _15.25_ peripheral nodes, and _417_ communities met the high-confidence modularity threshold ($Phi < 0.35$). These communities are shown in the scatter plot in @fig:conductance_scc, where the x-axis represents the number of nodes in the optimal subgraph and the y-axis represents the conductance value.
 
@@ -219,7 +227,7 @@ These low-conductance expansions identify tighter and more internally cohesive s
 //   placement: bottom,
 // ) <fig:seed_conductance_scc>
 
-== Advanced Security Analytics
+== Security Analytics
 Given the existence of various attack vectors that leverage cross-chain protocols for obfuscation and illicit fund movement, we designed specific heuristics to detect and analyze these behaviors. The following sections detail the methodologies for detecting various malicious behaviors.
 
 === Sybil Node Detection
@@ -279,7 +287,7 @@ We searched using the following heuristic parameters:
 // ) <fig:fast_drainage_blockchain_stats>
 
 == Fee and Usage Analysis
-Fees are an important aspect of cross-chain transactions, as they can impact the cost and efficiency of using interoperability protocols. Analyzing protocol fees can provide insights into the economic incentives for users. We analyzed the average source and destination fees for each bridge in the dataset. Outliers (transactions where $"src_fee_usd" + "dst_fee_usd" > "fee_usd"$ and `NULL` fees were treated as 0) were removed.
+Fees are an important aspect of cctxs, as they can impact the cost and efficiency of using interoperability protocols. Analyzing protocol fees can provide insights into the economic incentives for users. We analyzed the average source and destination fees for each bridge in the dataset. Outliers (transactions where $"src_fee_usd" + "dst_fee_usd" > "fee_usd"$ and `NULL` fees were treated as 0) were removed.
 
 To further refine the analysis, we also examined the fee structures at the route level, breaking down fees by chain pair. This allowed us to identify patterns and differences in fee structures across different bridges and chains.
 
@@ -316,9 +324,9 @@ For usage volume, we analyzed the percentage of total transactions by chain pair
 = Implementation
 The InteropPatterns framework is implemented in _Python_ (using `marimo` as a Jupyter Notebook alternative, `Polars` for fast data manipulation and `ADBC` for database connectivity) and _Neo4j_ (for graph database modeling and querying). Neo4j's APOC and Graph Data Science libraries are leveraged for advanced graph analytics, including community detection, path finding, and centrality measurements. For data collection, we utilize the XChainDataGen framework, built in Python.
 
-The dataset used in this work was obtained from a large-scale collection run spanning June to December 2024. It covers 4 prominent protocols: Circle CCTP (V1), Chainlink CCIP, Across Protocol, and Stargate Finance (operating in Taxi mode). The Stargate Bus configuration was intentionally excluded because it utilizes batched state updates that bundle multiple independent user transfers into a single transaction, obfuscating individual user-level interactions and blocking granular matching.
+The dataset used in this work is obtained from a large-scale collection run spanning June to December 2024. It covers 4 prominent protocols: Circle CCTP (V1), Chainlink CCIP, Across Protocol, and Stargate Finance (operating in Taxi mode). The Stargate Bus configuration is intentionally excluded because it utilizes batched state updates that bundle multiple independent user transfers into a single transaction, obfuscating individual user-level interactions and blocking granular matching.
 
-The target networks include twelve major blockchains: Ethereum, Avalanche, BNB Chain, Base, Linea, Scroll, Optimism, Arbitrum, Polygon, Ronin, and Gnosis. The raw data, delivered as PostgreSQL database dumps, was imported locally in approximately 11 minutes. The dataset was in the form of a PostgreSQL dump, which was imported into a local PostgreSQL database using the `psql -U` command for each bridge (table).
+The target networks include twelve major blockchains: Ethereum, Avalanche, BNB Chain, Base, Linea, Scroll, Optimism, Arbitrum, Polygon, Ronin, and Gnosis. The raw data, delivered as PostgreSQL database dumps, is imported locally in approximately 11 minutes. The dataset is in the form of a PostgreSQL dump, which is imported into a local PostgreSQL database using the `psql -U` command for each bridge (table).
 
 The finalized graph database consists of _#num[11285753]_ cctxs, transporting a total value of _28 billion USD_. Structurally, the network represents _#num[3612029]_ unique nodes linked by _#num[7759703]_ directed relationships.
 
@@ -369,7 +377,7 @@ With the minimum threshold set to 10 distinct senders and 10 distinct receivers 
 #figure(
   image("Images/fan_in_out_blockchain.png"),
   caption: [Scatter plots of cluster size vs Fan-in and Fan-out financial values for potential Sybil nodes. The x-axis represents the size of the all the distinct senders/receivers for each node, and the y-axis represents the total incoming/outgoing transaction value in USD for each node.],
-  placement: bottom,
+  placement: top,
 ) <fig:fan_in_out_blockchain>
 
 == Wash Trading Cycle Detection
@@ -419,31 +427,37 @@ To further understand these patterns, we analyzed fee structures at the route le
 #figure(
   image("Images/avg_fee_by_chain_pair_and_bridge.png"),
   caption: [Average Fee (in USD) by chain pair for each bridge in the dataset. Outliers have been removed. Rounded to 2 decimal places.],
-  placement: bottom,
+  placement: top,
 ) <fig:avg_fee_by_chain_pair_and_bridge>
 
 Usage volume is similarly heterogeneous across protocols. The dataset includes #num[3864421] Across transactions, #num[3291711] Stargate Taxi transactions, #num[592141] CCTP transactions, and #num[11430] CCIP transactions, highlighting a large adoption gap between the two largest bridges and the smaller ones. In total USD moved, Stargate Taxi leads with _#num[10413349757.499273]_, followed by CCTP (_#num[8567499547.37248]_), Across (_#num[5513691572.699947]_) and CCIP (_#num[427714608.21757627]_).
 
-Combining count and value reveals distinct behavioral profiles: Across processes the most transfers, while CCTP carries larger average transfer sizes despite far fewer transactions. Chain-pair concentration further shows that Arbitrum$arrow.long$Base is dominant in Across and also prominent in Stargate Taxi, where Arbitrum$arrow.long$Optimism is another major corridor; CCIP is most concentrated on BNB Chain$arrow.long$Base, and CCTP is centered on Base$arrow.l.r.long$Arbitrum flows. Overall, repeated dominance of Arbitrum-Base routes across multiple bridges shows that this pair is a critical point of focus for cross-chain transactions.
+Combining count and value reveals distinct behavioral profiles: Across processes the most transfers, while CCTP carries larger average transfer sizes despite far fewer transactions. Chain-pair concentration further shows that Arbitrum$arrow.long$Base is dominant in Across and also prominent in Stargate Taxi, where Arbitrum$arrow.long$Optimism is another major corridor; CCIP is most concentrated on BNB Chain$arrow.long$Base, and CCTP is centered on Base$arrow.l.r.long$Arbitrum flows. Overall, repeated dominance of Arbitrum-Base routes across multiple bridges shows that this pair is a critical point of focus for cctxs.
 
 = Conclusion
 By mapping over 11.28 million transactions, our unsupervised graph analytics exposed the structural characteristics of cross-chain misbehavior. We demonstrated that cross-chain mixing paths can be programmatically traced across dozens of hops, and that synthetic volume inflation is highly concentrated within single-bridge boundaries. Furthermore, topological features successfully isolated automated wash-trading cycles and flagged Linea as a major recipient of phishing drainage flows.
 
-Switching from a relational database to a graph database was instrumental in enabling this analysis, as it allowed us to efficiently model and query the complex relationships between transactions, addresses, and chains. The use of graph algorithms and heuristics provided insights that would have been difficult to obtain using traditional relational database techniques. This highlights the importance of choosing the right data modeling approach for analyzing complex systems like cross-chain transactions.
+== Summary of Contributions
+In this work, we successfully addressed the challenges of tracking and analyzing heterogeneous cctx flows. The key contributions of the InteropPatterns framework are summarized as follows:
+
+- _Resilient Direct Node Ingestion_: We utilized a cctx scraper to directly query blockchain nodes, bypassing web explorers and proprietary APIs.
+- _Graph Schema Modeling_: By mapping multi-chain transaction streams into an optimized graph database we resolved the structural bottlenecks of relational databases. This representation enables operations that are crucial for tracking complex behaviors.
+- _Unsupervised Multi-Chain Anomaly Detection_: We formulated and validated several novel, unsupervised graph analytics pipelines. Our heuristics systematically isolated complex, coordinated malicious patterns—including 221 cross-chain mixing paths, over #num[34000] volume-inflating communities, Sybil activity, wash trading cycles, and Smurfing clusters—without requiring historical label datasets or supervised model training.
+- _Route-Level Economic and Usage Profiling_: Beyond security forensics, this work provides a comprehensive usage and fee analysis of four major bridge protocols. We exposed key operational differences, bridge adoption dynamics and major transaction corridors.
 
 == Limitations
 Despite its robust performance, the InteropPatterns framework operates under these key limitations:
-- The detection approach in this study was totally unsupervised and heuristic-based, which may lead to false positives.
+- The detection approach in this study is totally unsupervised and heuristic-based, which may lead to false positives.
 - This approach does not work in a real-time setting, as it relies on historical data and batch processing.
 - Mapping the address-chain pair to a user/wallet, as done here, ignores the fact that a single user may control multiple addresses.
-- While Direct Node Access ensures access to untampered canonical ledger records, handling raw blockchain event logs directly requires highly resilient connection strategies and is very slow due to API rate limits and the sheer volume of data.
+- While Direct Node Access requires highly resilient connection strategies and is very slow due to API rate limits and the sheer volume of data.
 
 == Comparison with Alternative Approaches
-InteropPatterns provides a comprehensive analysis of both the economic and security aspects of cross-chain transactions using graph-based techniques. Other approaches either analyze using traditional relational databases or focus on machine learning techniques for anomaly detection, which may not capture the complex relationships and patterns in cross-chain transactions as effectively as graph-based techniques.
+InteropPatterns provides a comprehensive analysis of both the economic and security aspects of cctxs using graph-based techniques. Other approaches either analyze using traditional relational databases or focus on machine learning techniques for anomaly detection, which may not capture the complex relationships and patterns in cctxs as effectively as graph-based techniques.
 
-Most of the used algorithms and heuristics in this work are novel applications of existing graph-based techniques to the specific context of cross-chain transactions. These algorithms are also faster and more efficient than traditional relational database techniques for analyzing complex relationships and patterns in cross-chain transactions.
+Most of the used algorithms and heuristics in this work are novel applications of existing graph-based techniques to the specific context of cctxs. These algorithms are also faster and more efficient than traditional relational database techniques for analyzing complex relationships and patterns in cctxs.
 
 == Future Work
-Future extensions of this work include integrating supervised machine learning classifiers to complement these heuristic baselines and deploying real-time stream processing engines to intercept illicit cross-chain flows as they hit the mempool.
+Future extensions of this work include integrating supervised machine learning classifiers to complement these heuristic baselines and deploying real-time stream processing engines to intercept illicit cctx flows as they hit the mempool.
 
-Further research could explore additional graph-based techniques and algorithms to uncover more insights into the structure and behavior of cross-chain transactions, as well as to enhance the detection of illicit activities in this space.
+Further research could explore additional graph-based techniques and algorithms to uncover more insights into the structure and behavior of cctxs, as well as to enhance the detection of illicit activities in this space.
