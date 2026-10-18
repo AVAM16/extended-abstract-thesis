@@ -1,5 +1,6 @@
 ADBC
 ADBP
+blocklists
 Buterin
 CCIP
 CCTP
@@ -7,6 +8,7 @@ cctx
 cctxs
 Chainlink
 chainlist
+characterise
 connectorx
 Datalog
 findblock
@@ -34,6 +36,7 @@ Thommandru
 thresholding
 Trustlessness
 untampered
+Unvalidated
 Vitalik
 XCDG
 xchainwatcher
