@@ -18,14 +18,15 @@
 
 
 #show: ieee.with(
-  title: [InteropPatterns: Data-Driven Analysis of Cross-Chain Transactions and Protocols],
+  title: [InteropPatterns: A Data-Driven Analysis of Interoperability Protocols and Cross-Chain Transaction Patterns
+  ],
   abstract: [
     Decentralized finance (DeFi) has pushed the rapid proliferation of heterogeneous blockchain networks, requiring cross-chain communication protocols to bridge assets and state. However, the lack of standardization and granularity in existing cross-chain metrics makes it highly challenging to track network behavior, transaction flows, and security threats. This paper presents InteropPatterns, a framework to ingest, model, and analyze cross-chain transaction (cctx) patterns using a data-driven graph approach. Bypassing proprietary APIs and data aggregators, InteropPatterns utilizes direct node access to ingest cctxs and map them into a graph database. Using unsupervised graph-analysis techniques (including Strongly and Weakly Connected Components and personalized PageRank conductance sweeps), we systematically identify potentially fraudulent or volume-inflating communities. Using path expansion and other graph-analysis techniques, we evaluate potential security anomalies and isolate candidate clusters that are consistent with Sybil activity, wash trading cycles, smurfing structures, and fast drainer phishing schemes. Modeling the data in a graph database also enabled efficient analysis of fee structures and usage patterns across bridges and blockchains.
     To test the effectiveness of our approach, we ingested over 7.75 million matched cross-chain transactions executed by 3612029 unique nodes, representing 24.92 billion USD in volume across four bridges and eleven blockchains. Our heuristics identified 221 multi-hop mixing paths, 34655 strongly connected components, 792 Fan-in Sybil clusters, 10775 Fan-out Sybil clusters, 3 unique wash trading cycles, 100 smurfing clusters (limited due to computational constraints), and 720 fast drainage patterns.
   ],
   authors: (
     (
-      name: "Artur Martins",
+      name: "Artur Vasco de Almeida Martins",
       department: [INESC-ID],
       organization: [Instituto Superior Técnico],
       location: [Lisbon, Portugal],
